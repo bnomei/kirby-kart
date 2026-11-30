@@ -60,6 +60,20 @@ can [purchase a license here](https://buy-kart.bnomei.com).
 
 You can find the full [documentation for Kirby Kart](https://kart.bnomei.com) on its dedicated website.
 
+### Cart URL
+
+The cart page defaults to `/cart`. To serve it at `/warenkorb`, add this to `site/config/config.php`:
+
+```php
+return [
+    'bnomei.kart.cart.page' => 'warenkorb',
+];
+```
+
+Use a single slug made of lowercase letters, digits and hyphens, without a leading slash. Kart uses an existing Kirby
+page with that slug if present; otherwise it renders its built-in cart template. In your own templates, link to
+`kart()->urls()->cart()` so the link follows the setting. The `/kart/…` checkout endpoints are unchanged.
+
 ## Provider feature matrix
 
 | Provider      | Hosted Checkout | Order Flow          | Product sync | Hosted Portal | Invoice URL |

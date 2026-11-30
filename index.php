@@ -177,6 +177,9 @@ App::plugin(
 
                 return $data; // return the modified data
             },
+            'cart' => [
+                'page' => Router::CART,
+            ],
             'orders' => [
                 'enabled' => true,
                 'page' => 'orders',

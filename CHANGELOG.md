@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.1.1 - 2026-11-30
+
+### Added
+
+- Configure the cart page slug with `bnomei.kart.cart.page`; `/cart` remains the default ([#25](https://github.com/bnomei/kirby-kart/issues/25)).
+
 ## 6.1.0 - 2026-11-26
 
 ### Fixed

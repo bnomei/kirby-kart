@@ -14,6 +14,7 @@ use Bnomei\Kart\Mixins\Captcha;
 use Bnomei\Kart\Mixins\Turnstile;
 use Bnomei\Kart\Models\ProductPage;
 use Closure;
+use Kirby\Cms\App;
 use Kirby\Cms\Response;
 use Kirby\Http\Uri;
 use Kirby\Toolkit\A;
@@ -580,9 +581,16 @@ class Router
         return str_replace('/'.$pattern, '', kirby()->request()->path().'/'.kirby()->request()->params());
     }
 
+    public static function cartSlug(App $kirby): string
+    {
+        $slug = $kirby->option('bnomei.kart.cart.page', self::CART);
+
+        return is_string($slug) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $slug) === 1 ? $slug : self::CART;
+    }
+
     public static function cart(): string
     {
-        return url(self::CART);
+        return url(self::cartSlug(kirby()));
     }
 
     public static function kart(): string

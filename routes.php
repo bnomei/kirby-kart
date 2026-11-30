@@ -13,6 +13,8 @@ use Kirby\Cms\User;
 use Kirby\Toolkit\A;
 
 return function (App $kirby) {
+    $cartSlug = Router::cartSlug($kirby);
+
     return [
         [
             'pattern' => Router::CSRF,
@@ -487,9 +489,9 @@ return function (App $kirby) {
             },
         ],
         [
-            'pattern' => Router::CART,
+            'pattern' => $cartSlug,
             'method' => 'GET',
-            'action' => function () {
+            'action' => function () use ($kirby, $cartSlug) {
                 if ($r = Router::denied([
                     Router::class.'::hasBlacklist',
                     Router::class.'::hasRatelimit',
@@ -497,15 +499,15 @@ return function (App $kirby) {
                     return $r;
                 }
 
-                $page = kirby()->page(Router::CART) ?? new Page([
-                    'slug' => 'cart',
+                $page = $kirby->page($cartSlug) ?? new Page([
+                    'slug' => $cartSlug,
                     'template' => 'cart',
                     'content' => [
                         'title' => t('bnomei.kart.cart'),
                     ],
                 ]);
 
-                return site()->visit($page);
+                return $kirby->site()->visit($page);
             },
         ],
         [

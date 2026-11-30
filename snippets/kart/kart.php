@@ -227,7 +227,7 @@ if (! kirby()->environment()->isLocal()) {
             <li><a href="<?= url('products') ?>">Products</a></li>
         </ul>
         <ul>
-            <li><a href="<?= url('cart') ?>">Cart (<?= kart()->cart()->quantity() ?>)</a></li>
+            <li><a href="<?= kart()->urls()->cart() ?>">Cart (<?= kart()->cart()->quantity() ?>)</a></li>
         </ul>
     </nav>
 
