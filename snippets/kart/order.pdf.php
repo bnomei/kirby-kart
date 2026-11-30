@@ -12,7 +12,7 @@ use Bnomei\Kart\OrderLine;
         </tr>
         <tr>
             <td>Invoice Number</td>
-            <td>#<?= $order->invoiceNumber() ?></td>
+            <td>#<?= esc($order->invoiceNumber()) ?></td>
         </tr>
         <tr>
             <td>Order Date</td>

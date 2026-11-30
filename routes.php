@@ -800,6 +800,7 @@ return function (App $kirby) {
 
                 $code = match ($result->status) {
                     WebhookResult::STATUS_INVALID => 400,
+                    WebhookResult::STATUS_RETRY => 503,
                     default => 200,
                 };
 

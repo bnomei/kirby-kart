@@ -463,6 +463,7 @@ App::plugin(
                 ],
                 'stripe' => [
                     'secret_key' => fn () => kart_env('STRIPE_SECRET_KEY'),
+                    'webhook_secret' => fn () => kart_env('STRIPE_WEBHOOK_SECRET'),
                     'checkout_options' => function (Kart $kart) {
                         // configure the checkout based on current kart instance
                         // https://docs.stripe.com/api/checkout/sessions/create

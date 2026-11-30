@@ -12,12 +12,15 @@ namespace Bnomei\Kart\Provider;
 
 use Bnomei\Kart\CartLine;
 use Bnomei\Kart\ContentPageEnum;
+use Bnomei\Kart\Models\OrderPage;
 use Bnomei\Kart\ProductSyncException;
 use Bnomei\Kart\Provider;
 use Bnomei\Kart\ProviderEnum;
 use Bnomei\Kart\Router;
 use Bnomei\Kart\VirtualPage;
+use Bnomei\Kart\WebhookResult;
 use Closure;
+use Exception;
 use Kirby\Http\Remote;
 use Kirby\Toolkit\A;
 
@@ -58,34 +61,39 @@ class Stripe extends Provider
             ]];
         }
 
+        $data = array_filter(array_merge([
+            'mode' => 'payment', // NOTE: if price is a recurring price this must be a `subscription`
+            'payment_method_types' => ['card'],
+            'currency' => strtolower($this->kart->currency()),
+            'customer_email' => $contact['email'] ?? $this->kirby->user()?->email(),
+            'success_url' => url(Router::PROVIDER_SUCCESS).'?session_id={CHECKOUT_SESSION_ID}',
+            'cancel_url' => url(Router::PROVIDER_CANCEL),
+            'invoice_creation' => ['enabled' => 'true'],
+            'shipping_options' => $shippingOptions,
+            'line_items' => array_merge($lines, $this->kart->cart()->lines()->values(fn (CartLine $l) => array_merge([
+                'price' => $l->variant() ?
+                        $l->product()?->priceIdForVariant($l->variant()) :
+                        A::get($l->product()?->raw()->yaml(), 'default_price.id'), // @phpstan-ignore-line
+                'quantity' => $l->quantity(),
+            ], $lineItem($this->kart, $l)))),
+        ], $options));
+        if ($this->supportsWebhooks() && $this->kart->option('orders.enabled') && ($data['mode'] ?? null) === 'payment'
+            && filter_var(A::get($data, 'invoice_creation.enabled'), FILTER_VALIDATE_BOOLEAN)) {
+            $metadata = A::get($data, 'invoice_creation.invoice_data.metadata');
+            $metadata = is_array($metadata) ? $metadata : [];
+            if (count($metadata) < 50 || array_key_exists('kart_invoice_ref', $metadata)) {
+                $metadata['kart_invoice_ref'] = $this->invoiceScope().bin2hex(random_bytes(16));
+                $data['invoice_creation']['invoice_data']['metadata'] = $metadata;
+            }
+        }
+
         // https://docs.stripe.com/api/checkout/sessions/create?lang=curl
-        $remote = Remote::post('https://api.stripe.com/v1/checkout/sessions', [
-            'headers' => [
-                'Content-Type' => 'application/x-www-form-urlencoded',
-                'Authorization' => 'Bearer '.strval($this->option('secret_key')),
-            ],
-            'data' => array_filter(array_merge([
-                'mode' => 'payment', // NOTE: if price is a recurring price this must be a `subscription`
-                'payment_method_types' => ['card'],
-                'currency' => strtolower($this->kart->currency()),
-                'customer_email' => $contact['email'] ?? $this->kirby->user()?->email(),
-                'success_url' => url(Router::PROVIDER_SUCCESS).'?session_id={CHECKOUT_SESSION_ID}',
-                'cancel_url' => url(Router::PROVIDER_CANCEL),
-                'invoice_creation' => ['enabled' => 'true'],
-                'shipping_options' => $shippingOptions,
-                'line_items' => array_merge($lines, $this->kart->cart()->lines()->values(fn (CartLine $l) => array_merge([
-                    'price' => $l->variant() ?
-                            $l->product()?->priceIdForVariant($l->variant()) :
-                            A::get($l->product()?->raw()->yaml(), 'default_price.id'), // @phpstan-ignore-line
-                    'quantity' => $l->quantity(),
-                ], $lineItem($this->kart, $l)))),
-            ], $options)),
-        ]);
+        $remote = $this->checkoutRequest('POST', 'checkout/sessions', $data);
 
         $json = in_array($remote->code(), [200, 201]) ? $remote->json() : null;
 
         if (! is_array($json)) {
-            throw new \Exception('Checkout failed', $remote->code());
+            throw new Exception('Checkout failed', $remote->code() ?? 0);
         }
 
         $this->kirby->session()->set('bnomei.kart.'.$this->name.'.session_id', A::get($json, 'id'));
@@ -102,18 +110,13 @@ class Stripe extends Provider
             return [];
         }
 
-        $remote = Remote::get('https://api.stripe.com/v1/checkout/sessions/'.$sessionId, [
-            'headers' => [
-                'Content-Type' => 'application/json',
-                'Authorization' => 'Bearer '.strval($this->option('secret_key')),
+        $remote = $this->checkoutRequest('GET', 'checkout/sessions/'.$sessionId, [
+            'expand' => [
+                'customer',
+                'payment_intent.latest_charge',
+                'payment_intent.payment_method',
             ],
-            'data' => [
-                'expand' => [
-                    'customer',
-                    'payment_intent.latest_charge',
-                    'payment_intent.payment_method',
-                ],
-            ]]);
+        ]);
 
         $json = $remote->code() === 200 ? $remote->json() : null;
         if (! is_array($json)) {
@@ -125,20 +128,18 @@ class Stripe extends Provider
             A::get($json, 'payment_intent.latest_charge.payment_method_details.type') ??
             A::get($json, 'payment_intent.payment_method.type');
         $invoiceId = A::get($json, 'invoice');
-        $invoiceUrl = null;
+        $invoiceFields = [];
         if (is_string($invoiceId) && $invoiceId !== '') {
-            $remote = Remote::get('https://api.stripe.com/v1/invoices/'.$invoiceId, [
-                'headers' => [
-                    'Content-Type' => 'application/json',
-                    'Authorization' => 'Bearer '.strval($this->option('secret_key')),
-                ],
-            ]);
-            $invoiceJson = $remote->code() === 200 ? $remote->json() : null;
-            if (is_array($invoiceJson)) {
-                $invoiceUrl = A::get($invoiceJson, 'hosted_invoice_url') ?? A::get($invoiceJson, 'invoice_pdf');
+            try {
+                $remote = $this->checkoutRequest('GET', 'invoices/'.$invoiceId);
+                $invoice = $remote->code() === 200 ? $remote->json() : null;
+                if (is_array($invoice)) {
+                    $invoiceFields = $this->invoiceFields($invoice);
+                }
+            } catch (Exception) {
+                // Invoice metadata is optional; a failed lookup must not block checkout.
             }
         }
-        $invoiceValue = $invoiceUrl ?: $invoiceId;
         $data = array_merge($data, array_filter([
             // 'session_id' => $sessionId,
             'email' => A::get($json, 'customer_email'),
@@ -151,18 +152,12 @@ class Stripe extends Provider
             'paymentMethod' => $paymentMethod,
             'paymentComplete' => A::get($json, 'payment_status') === 'paid' || $paymentIntentStatus === 'succeeded',
             'paymentAuthorized' => $paymentIntentStatus === 'requires_capture',
-            'invoiceurl' => $invoiceValue,
+            'stripeInvoiceReference' => A::get($json, 'invoice_creation.invoice_data.metadata.kart_invoice_ref'),
             'paymentId' => A::get($json, 'payment_intent.id', A::get($json, 'id')),
-        ]));
+        ]) + $invoiceFields);
 
-        $remote = Remote::get('https://api.stripe.com/v1/checkout/sessions/'.$sessionId.'/line_items', [
-            'headers' => [
-                'Content-Type' => 'application/json',
-                'Authorization' => 'Bearer '.strval($this->option('secret_key')),
-            ],
-            'data' => [
-                'limit' => 100, // is max without pagination. $this->kart->cart()->lines()->count(),
-            ],
+        $remote = $this->checkoutRequest('GET', 'checkout/sessions/'.$sessionId.'/line_items', [
+            'limit' => 100, // is max without pagination. $this->kart->cart()->lines()->count(),
         ]);
 
         $json = $remote->code() === 200 ? $remote->json() : null;
@@ -197,6 +192,124 @@ class Stripe extends Provider
         $this->kirby->session()->remove('bnomei.kart.'.$this->name.'.session_id');
 
         return parent::completed($data);
+    }
+
+    protected function checkoutRequest(string $method, string $path, array $data = []): Remote
+    {
+        $url = 'https://api.stripe.com/v1/'.$path;
+        $options = [
+            'headers' => [
+                'Content-Type' => $method === 'POST' ? 'application/x-www-form-urlencoded' : 'application/json',
+                'Authorization' => 'Bearer '.strval($this->option('secret_key')),
+            ],
+            'data' => $data,
+        ];
+
+        return $method === 'POST' ? Remote::post($url, $options) : Remote::get($url, $options);
+    }
+
+    private function invoiceScope(): string
+    {
+        return hash('sha256', rtrim(strval($this->kirby->url('index')), '/')).'.';
+    }
+
+    /** @return array<string, string> */
+    private function invoiceFields(array $invoice): array
+    {
+        $fields = [];
+        if (is_string($number = $invoice['number'] ?? null) && $number !== '') {
+            $fields['stripeInvoiceNumber'] = $number;
+        }
+        foreach (['hosted_invoice_url', 'invoice_pdf'] as $key) {
+            $url = $invoice[$key] ?? null;
+            if (is_string($url) && str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL)) {
+                $fields['invoiceurl'] = $url;
+                break;
+            }
+        }
+
+        return $fields;
+    }
+
+    public function supportsWebhooks(): bool
+    {
+        return trim(strval($this->option('webhook_secret'))) !== '';
+    }
+
+    public function handleWebhook(array $payload, array $headers = []): WebhookResult
+    {
+        if (! $this->verifyWebhookSignature(
+            strval($headers['@raw_body'] ?? ''),
+            strval($headers['stripe-signature'] ?? ''),
+        )) {
+            return WebhookResult::invalid('invalid Stripe signature');
+        }
+
+        $invoice = A::get($payload, 'data.object');
+        if (($payload['type'] ?? null) !== 'invoice.paid' || ! is_array($invoice)
+            || ($invoice['object'] ?? null) !== 'invoice' || ($invoice['status'] ?? null) !== 'paid'
+            || ! $this->kart->option('orders.enabled')) {
+            return WebhookResult::ignored('not a paid Stripe invoice for Kart');
+        }
+
+        $reference = A::get($invoice, 'metadata.kart_invoice_ref');
+        if (! is_string($reference) || ! preg_match('/^[a-f0-9]{64}\.[a-f0-9]{32}$/D', $reference)) {
+            return WebhookResult::ignored('not a Kart invoice reference');
+        }
+
+        $fields = $this->invoiceFields($invoice);
+        if ($fields === []) {
+            return WebhookResult::ignored('no Stripe invoice details to sync');
+        }
+
+        $order = $this->kart->page(ContentPageEnum::ORDERS)?->children()->findBy('stripeInvoiceReference', $reference);
+        if (! $order instanceof OrderPage && ! str_starts_with($reference, $this->invoiceScope())) {
+            return WebhookResult::ignored('not a Stripe invoice for this shop');
+        }
+        if (! $order instanceof OrderPage || $order->invnumber()->isEmpty()) {
+            return WebhookResult::retry('waiting for the Stripe checkout return to create the order');
+        }
+
+        $changes = array_filter($fields, fn (string $value, string $field) => $order->content()->get($field)->value() !== $value, ARRAY_FILTER_USE_BOTH);
+        if ($changes !== []) {
+            // Merge just the invoice fields without running order update hooks.
+            $this->kirby->impersonate('kirby', fn () => $order->save($changes));
+            $this->kirby->cache('pages')->flush();
+        }
+
+        // No order data: the shared webhook route must not run checkout completion.
+        return WebhookResult::ok();
+    }
+
+    private function verifyWebhookSignature(string $raw, string $header): bool
+    {
+        $secret = trim(strval($this->option('webhook_secret')));
+        if ($secret === '' || $raw === '') {
+            return false;
+        }
+
+        $timestamp = '';
+        $signatures = [];
+        foreach (explode(',', $header) as $entry) {
+            [$key, $value] = explode('=', trim($entry), 2) + [1 => ''];
+            if ($key === 't') {
+                $timestamp = $value;
+            } elseif ($key === 'v1') {
+                $signatures[] = $value;
+            }
+        }
+        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300) {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', $timestamp.'.'.$raw, $secret);
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function fetchProducts(): array

@@ -34,8 +34,8 @@ Kart's frontend routes send signed standalone login links, independent of Panel 
 ## Installation
 
 - Composer: `composer require bnomei/kirby-kart:^6.1`
-- ZIP: unpack the [v6.1.0 release](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.1.0.zip) into `site/plugins/kirby-kart`.
-- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.1.0`.
+- ZIP: unpack the [v6.1.2 release](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.1.2.zip) into `site/plugins/kirby-kart`.
+- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.1.2`.
 
 ## Licensing
 
@@ -93,6 +93,18 @@ page with that slug if present; otherwise it renders its built-in cart template.
 | square        | ✅               | return URL          | -            | -             | ✅           |
 | stripe        | ✅               | return URL          | ✅            | ✅             | ✅           |
 | sumup         | JS snippet      | return URL          | -            | -             | -           |
+
+### Stripe invoice sync
+
+Kart reads the Stripe invoice number and link on the checkout return when available. To also sync invoices that arrive
+later, create a **Your account → Snapshot** webhook destination in [Stripe Workbench](https://dashboard.stripe.com/webhooks)
+for `invoice.paid` only. Use the shop's HTTPS `/kart/provider-webhook` URL and set the endpoint signing secret (`whsec_…`)
+as `bnomei.kart.providers.stripe.webhook_secret` (or `STRIPE_WEBHOOK_SECRET` with the DotEnv plugin). Use the same canonical
+shop URL for checkout and webhook delivery, and a separate destination and secret for your Stripe sandbox.
+
+The webhook only updates invoices for existing Kart orders from newly tagged checkouts. It does not create orders or
+change fulfillment. Automatic late sync needs one free Stripe invoice metadata slot for `kart_invoice_ref`. If Stripe sends
+the invoice before the checkout return creates the order, Stripe can retry delivery.
 
 ### Provider product sync
 

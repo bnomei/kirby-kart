@@ -18,7 +18,7 @@ $order ??= $page;
         </header>
 
         <p>
-            Invoice Number: #<?= $order->invoiceNumber() ?><br>
+            Invoice Number: #<?= esc($order->invoiceNumber()) ?><br>
             Order Date: <?= $order->paidDate()->toDate('Y-m-d H:i') ?><br>
             Order Status: <?= $order->paymentComplete()->toBool() ? 'paid' : 'open' ?><br>
             Order Total: <?= $order->formattedTotal() ?>

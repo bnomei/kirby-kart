@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.1.2 - 2026-11-30
+
+### Fixed
+
+- Save Stripe’s hosted invoice link and exact invoice number. An optional `invoice.paid` webhook fills in late invoice details without changing order fulfillment ([#24](https://github.com/bnomei/kirby-kart/issues/24), [#26](https://github.com/bnomei/kirby-kart/issues/26)).
+
 ## 6.1.1 - 2026-11-30
 
 ### Added

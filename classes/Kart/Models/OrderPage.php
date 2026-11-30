@@ -508,6 +508,11 @@ class OrderPage extends Page implements Kerbs
     {
         // $page = $this->updateInvoiceNumber(); // this would auto-fix Merx pages but it's not needed otherwise
 
+        $stripeNumber = $this->content()->get('stripeInvoiceNumber')->value();
+        if (is_string($stripeNumber) && $stripeNumber !== '') {
+            return $stripeNumber;
+        }
+
         return str_pad(
             strval($this->invnumber()->value()),
             5,

@@ -18,6 +18,8 @@ class WebhookResult
 
     public const STATUS_IGNORED = 'ignored';
 
+    public const STATUS_RETRY = 'retry';
+
     public function __construct(
         public readonly string $status,
         public readonly ?string $message = null,
@@ -37,6 +39,11 @@ class WebhookResult
     public static function ignored(?string $message = null): self
     {
         return new self(self::STATUS_IGNORED, $message);
+    }
+
+    public static function retry(?string $message = null): self
+    {
+        return new self(self::STATUS_RETRY, $message);
     }
 
     public function isOk(): bool
