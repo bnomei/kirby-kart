@@ -793,6 +793,12 @@ abstract class Provider
         $checkout = kirby()
             ->session()
             ->get('bnomei.kart.checkout_form_data', []);
+
+        return $this->completeWithCheckout($data, is_array($checkout) ? $checkout : []);
+    }
+
+    protected function completeWithCheckout(array $data, array $checkout): array
+    {
         $completed = kart()->option('completed');
         if ($completed instanceof Closure) {
             $data = $completed($data, $checkout) ?? $data;

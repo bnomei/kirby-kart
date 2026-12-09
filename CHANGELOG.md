@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.2.0 - 2026-12-09
+
+### Added
+
+- Opt eligible one-time digital orders into Stripe Managed Payments. Kart fulfills confirmed payments from Stripe webhooks, including delayed payments. Existing checkouts and Kart licensing are unchanged.
+
 ## 6.1.2 - 2026-11-30
 
 ### Fixed

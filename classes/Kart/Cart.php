@@ -467,35 +467,32 @@ class Cart implements Kerbs
         }
 
         if ($existingOrder) {
-            // Cleanup current session cart/holds but avoid duplicate stock updates and events.
-            $this->releaseStock();
-            kirby()->session()->remove('bnomei.kart.checkout_form_data');
-
-            $this->clear();
-            $this->save();
-
             $default = $existingOrder instanceof OrderPage
                 ? $existingOrder->urlWithSignature()
                 : $existingOrder->url();
-            $target = $this->kirby
-                ->session()
-                ->pull('kart.redirect.success', $default);
 
-            return Router::safeRedirect(
-                is_string($target) ? $target : null,
-                $default,
-            );
+            return $this->checkoutReturn($default);
         }
 
         /** @var OrderPage|null $order */
         $order = $orders?->createOrder($data, $customer);
         $order?->createZipWithFiles();
-
         $this->releaseStock($data);
+        $this->updateOrderStock($data);
+        $this->notifyOrderCompleted($data, $customer, $order);
+
+        return $this->checkoutReturn($order ? $order->urlWithSignature() : $this->kirby->site()->url(), releaseStock: false);
+    }
+
+    public function updateOrderStock(array $data): void
+    {
         /** @var StocksPage|null $stocks */
         $stocks = $this->kart->page(ContentPageEnum::STOCKS);
         $stocks?->updateStocks($data, -1);
+    }
 
+    public function notifyOrderCompleted(array $data, ?User $customer, ?OrderPage $order): void
+    {
         $paymentComplete = filter_var(
             A::get($data, 'paymentComplete'),
             FILTER_VALIDATE_BOOLEAN,
@@ -505,14 +502,18 @@ class Cart implements Kerbs
             'user' => $customer,
             'order' => $order,
         ]);
+    }
+
+    public function checkoutReturn(string $default, bool $releaseStock = true): string
+    {
+        if ($releaseStock) {
+            $this->releaseStock();
+        }
         kirby()->session()->remove('bnomei.kart.checkout_form_data');
 
         $this->clear();
         $this->save();
 
-        $default = $order
-            ? $order->urlWithSignature()
-            : $this->kirby->site()->url();
         $target = $this->kirby
             ->session()
             ->pull('kart.redirect.success', $default);

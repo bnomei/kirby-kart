@@ -4,6 +4,7 @@ use Bnomei\Kart\ContentPageEnum;
 use Bnomei\Kart\Kart;
 use Bnomei\Kart\MagicLinkChallenge;
 use Bnomei\Kart\Models\ProductPage;
+use Bnomei\Kart\Provider\Stripe;
 use Bnomei\Kart\Router;
 use Bnomei\Kart\WebhookResult;
 use Kirby\Cms\App;
@@ -690,6 +691,11 @@ return function (App $kirby) {
                 }
                 if ($r = Router::denied($checks, exclusive: true)) {
                     return $r;
+                }
+
+                $provider = kart()->provider();
+                if ($provider instanceof Stripe && ($return = $provider->managedCheckoutReturn()) !== null) {
+                    return $return;
                 }
 
                 Response::go(kart()->cart()->complete());

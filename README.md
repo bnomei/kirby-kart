@@ -33,9 +33,9 @@ Kart's frontend routes send signed standalone login links, independent of Panel 
 
 ## Installation
 
-- Composer: `composer require bnomei/kirby-kart:^6.1`
-- ZIP: unpack the [v6.1.2 release](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.1.2.zip) into `site/plugins/kirby-kart`.
-- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.1.2`.
+- Composer: `composer require bnomei/kirby-kart:^6.2`
+- ZIP: unpack the [v6.2.0 release](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.2.0.zip) into `site/plugins/kirby-kart`.
+- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.2.0`.
 
 ## Licensing
 
@@ -91,7 +91,7 @@ page with that slug if present; otherwise it renders its built-in cart template.
 | shopify       | ✅               | webhook             | ✅            | -             | -           |
 | snipcart      | JS snippet      | webhook             | ✅            | -             | -           |
 | square        | ✅               | return URL          | -            | -             | ✅           |
-| stripe        | ✅               | return URL          | ✅            | ✅             | ✅           |
+| stripe        | ✅               | return URL; webhook for Managed Payments | ✅ | ✅ | ✅ |
 | sumup         | JS snippet      | return URL          | -            | -             | -           |
 
 ### Stripe invoice sync
@@ -105,6 +105,37 @@ shop URL for checkout and webhook delivery, and a separate destination and secre
 The webhook only updates invoices for existing Kart orders from newly tagged checkouts. It does not create orders or
 change fulfillment. Automatic late sync needs one free Stripe invoice metadata slot for `kart_invoice_ref`. If Stripe sends
 the invoice before the checkout return creates the order, Stripe can retry delivery.
+
+### Stripe Managed Payments
+
+Managed Payments is opt-in per Checkout Session and supports **one-time digital sales** in Kart. Enable it in your
+Stripe account and use [eligible products and tax codes](https://docs.stripe.com/payments/managed-payments/eligibility).
+Keep Kart orders enabled and use existing Stripe catalog prices in the shop currency. Set the account API version to
+`2025-03-31.basil` or later, or set `bnomei.kart.providers.stripe.checkout_api_version` (also `STRIPE_API_VERSION` with
+DotEnv) to override the version used for Checkout Session requests. This does not change the webhook destination's version.
+
+```php
+'bnomei.kart.providers.stripe.checkout_options' => [
+    'managed_payments' => ['enabled' => true],
+],
+```
+
+For a mixed catalog, use the `checkout_options` callback to opt in only when **every** item qualifies. Kart removes
+[options Stripe controls](https://docs.stripe.com/payments/managed-payments/update-checkout#remove-unsupported-parameters-server-side)
+from opted-in sessions. It does not fall back to standard Stripe when a managed request fails.
+
+In Stripe Workbench, add `checkout.session.completed` and `checkout.session.async_payment_succeeded` to the **Your
+account → Snapshot** destination for the canonical shop URL `/kart/provider-webhook`. Configure its signing secret as
+described above. Keep `invoice.paid` if you also use ordinary Stripe invoice sync. The signed paid event creates the
+Kart order even if the buyer closes Checkout. The browser return shows a pending response until the order exists.
+Use one shared orders filesystem with working file locks for all webhook workers. Keep the endpoint connected when
+turning the opt-in off so pending payments can still complete.
+
+Link handles receipts, invoices and transaction support. Sync the Stripe catalog so Kart can resolve purchased items.
+Kart retries delivery on the same order if fulfillment fails. Custom completion hooks can run again after a failure;
+use the order's `stripeManagedSessionId` to deduplicate external actions. The webhook has no browser checkout form data.
+Refunds and disputes do not automatically revoke Kart access. Test immediate and delayed payments in Stripe's sandbox
+before accepting real payments.
 
 ### Provider product sync
 

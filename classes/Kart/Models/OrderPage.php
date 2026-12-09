@@ -586,6 +586,7 @@ class OrderPage extends Page implements Kerbs
     public function createZipWithFiles(
         Files|array $files = [],
         ?string $zipFilename = null,
+        bool $throwOnFailure = false,
     ): ?File {
         try {
             $tmpId = date('U-v');
@@ -699,6 +700,9 @@ class OrderPage extends Page implements Kerbs
 
             return $file; // @phpstan-ignore-line
         } catch (Throwable $e) {
+            if ($throwOnFailure) {
+                throw $e;
+            }
             kirby()->trigger('kart.log.error', ['error' => $e]);
         }
 
