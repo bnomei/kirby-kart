@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.3.0 - 2026-12-09
+
+### Added
+
+- Cache the first generated `order.pdf` by default. Repeat downloads reuse the same PDF until the cache is cleared, even after order edits ([#27](https://github.com/bnomei/kirby-kart/issues/27)).
+
 ## 6.2.0 - 2026-12-09
 
 ### Added

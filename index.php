@@ -106,6 +106,7 @@ App::plugin(
                 'crypto' => true, // used to store a SALT
                 'gravatar' => true,
                 'licenses' => true,
+                'order-pdfs' => true,
                 'orders' => true,
                 'products' => true,
                 'router' => true, // used to store a SALT

@@ -33,9 +33,9 @@ Kart's frontend routes send signed standalone login links, independent of Panel 
 
 ## Installation
 
-- Composer: `composer require bnomei/kirby-kart:^6.2`
-- ZIP: unpack the [v6.2.0 release](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.2.0.zip) into `site/plugins/kirby-kart`.
-- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.2.0`.
+- Composer: `composer require bnomei/kirby-kart:^6.3`
+- ZIP: unpack the [v6.3.0 ZIP](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.3.0.zip) into `site/plugins/kirby-kart`.
+- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.3.0`.
 
 ## Licensing
 
@@ -73,6 +73,18 @@ return [
 Use a single slug made of lowercase letters, digits and hyphens, without a leading slash. Kart uses an existing Kirby
 page with that slug if present; otherwise it renders its built-in cart template. In your own templates, link to
 `kart()->urls()->cart()` so the link follows the setting. The `/kart/…` checkout endpoints are unchanged.
+
+### Order PDF cache
+
+The `order.pdf` example requires `mpdf/mpdf`. It saves the first rendered PDF per order in Kirby's `bnomei.kart.order-pdfs`
+file cache. Downloads reuse that file even after edits. The cache keeps one copy per order, with no revision history.
+Flush just this cache with `kirby()->cache('bnomei.kart.order-pdfs')->flush()` to regenerate on the next download, or set
+`bnomei.kart.cache.order-pdfs` to `false` to render every time.
+
+If your site already has a copy of the template, bring the caching code into it. Keep the cache directory private and
+keep the signed URL check.
+
+If you use this template to issue invoices, retain the issued documents separately from this flushable cache.
 
 ## Provider feature matrix
 
