@@ -161,7 +161,7 @@ App::plugin(
             'locale' => 'en_US', // or current locale on multilanguage setups
             'currency' => 'EUR', // uppercase 3-letter code
             'successPage' => null, // id of the page to redirect to after checkout flow, defaults to page of order
-            'dateformat' => 'Y-m-d H:i',
+            'dateformat' => 'Y-m-d H:i', // Panel summaries: use ICU patterns (e.g. dd.MM.yyyy HH:mm) for custom formats with date.handler = intl
             'checkoutFormData' => function (array $checkoutFormData): ?array { // @phpstan-ignore-line
                 // !!! THIS IS HAPPENING BEFORE CHECKOUT !!!
                 // use this to validate or modify the checkout form data. return the array to continue.
@@ -986,9 +986,9 @@ App::plugin(
                 $until = $until ? strtotime($until) : null;
 
                 return $this->filterBy(function ($page) use ($field, $from, $until) {
-                    $ts = intval($page->$field()->toDate('U'));
+                    $ts = $page->$field()->toTimestamp();
 
-                    return $ts >= $from && (! $until || $ts <= $until);
+                    return $ts !== false && $ts >= $from && (! $until || $ts <= $until);
                 });
             },
             /**

@@ -33,9 +33,9 @@ Kart's frontend routes send signed standalone login links, independent of Panel 
 
 ## Installation
 
-- Composer: `composer require bnomei/kirby-kart:^6.3`
-- ZIP: unpack the [v6.3.0 ZIP](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.3.0.zip) into `site/plugins/kirby-kart`.
-- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.3.0`.
+- Composer: `composer require bnomei/kirby-kart:^6.3.1`
+- ZIP: unpack the [v6.3.1 ZIP](https://github.com/bnomei/kirby-kart/archive/refs/tags/v6.3.1.zip) into `site/plugins/kirby-kart`.
+- Git submodule: `git submodule add https://github.com/bnomei/kirby-kart.git site/plugins/kirby-kart`, then `git -C site/plugins/kirby-kart checkout v6.3.1`.
 
 ## Licensing
 
@@ -73,6 +73,20 @@ return [
 Use a single slug made of lowercase letters, digits and hyphens, without a leading slash. Kart uses an existing Kirby
 page with that slug if present; otherwise it renders its built-in cart template. In your own templates, link to
 `kart()->urls()->cart()` so the link follows the setting. The `/kart/…` checkout endpoints are unchanged.
+
+### Date formatting
+
+Before 6.3.1, Kirby's `intl` date handler could misread Kart's PHP date formats. **From 6.3.1, the defaults work
+automatically with either handler.** You can keep your existing YAML, including the old `page.created.toDate("YmdHis")`
+product numbering rule. Kirby can correct an old folder prefix when you list or save a listed product.
+
+For custom Panel dates, set `bnomei.kart.dateformat` to a PHP pattern (`d.m.Y H:i`) or an ICU pattern with `intl`
+(`dd.MM.yyyy HH:mm`). Blueprints using `toDate(site.kart.dateformat)` follow this setting. Editable date fields
+still use Day.js for `display` and PHP for the stored `format`.
+
+If you use `intl` and copied `site/templates/order.php` or `site/snippets/kart/order.pdf.php` before 6.3.1,
+replace `$order->paidDate()->toDate('Y-m-d H:i')` with `\Bnomei\Kart\Kart::formatDate($order->paidDate())`
+in those copies. [Cached PDFs](#order-pdf-cache) stay unchanged until you clear the cache.
 
 ### Order PDF cache
 

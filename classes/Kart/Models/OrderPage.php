@@ -779,7 +779,7 @@ class OrderPage extends Page implements Kerbs
                 'orderLines' => $this->orderLines()->values(
                     fn (OrderLine $o) => $o->toKerbs(),
                 ),
-                'paidDate' => $this->paidDate()->toDate('c'), // ISO 8601 date
+                'paidDate' => Kart::formatDate($this->paidDate(), 'c'),
                 'subtotal' => $this->subtotal(),
                 'tax' => $this->tax(),
                 'title' => $this->title()->value(),

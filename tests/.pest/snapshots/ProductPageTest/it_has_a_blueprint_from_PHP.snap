@@ -1,5 +1,5 @@
 name: product
-num: '{{ page.created.toDate("YmdHis") }}'
+num: '{{ site.kart.formatDate(page.created, "YmdHis") }}'
 image:
   icon: blank
   cover: true

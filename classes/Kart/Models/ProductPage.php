@@ -24,6 +24,7 @@ use Kirby\Cms\User;
 use Kirby\Content\Field;
 use Kirby\Content\Storage;
 use Kirby\Toolkit\A;
+use Kirby\Toolkit\BlockCollectionAccess;
 use Kirby\Toolkit\Str;
 
 /**
@@ -31,6 +32,7 @@ use Kirby\Toolkit\Str;
  *
  * @method Field blocks()
  * @method Field categories()
+ * @method Field created()
  * @method Field description()
  * @method Field details()
  * @method Field downloads()
@@ -87,11 +89,25 @@ class ProductPage extends Page implements Kerbs
         return $p;
     }
 
+    #[BlockCollectionAccess]
+    public function createNum(?int $num = null): int
+    {
+        // Older copies of product.yml pass PHP date tokens to Kirby's ICU formatter.
+        if (option('date.handler') === 'intl' && preg_match(
+            '/^\s*{{\s*page\.created\.toDate\(\s*(["\'])YmdHis\1\s*\)\s*}}\s*$/',
+            $this->blueprint()->num(),
+        )) {
+            return (int) Kart::formatDate($this->created(), 'YmdHis');
+        }
+
+        return parent::createNum($num);
+    }
+
     public static function phpBlueprint(): array
     {
         return [
             'name' => 'product',
-            'num' => '{{ page.created.toDate("YmdHis") }}',
+            'num' => '{{ site.kart.formatDate(page.created, "YmdHis") }}',
             'image' => [
                 'icon' => 'blank',
                 'cover' => true,

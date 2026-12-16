@@ -85,7 +85,7 @@ class Licenses
             'error' => is_string($error) ? $error : null,
             'license_key' => [
                 'key' => $license,
-                'created_at' => $order?->paidDate()->toDate('c'), // iso 8601
+                'created_at' => Kart::formatDate($order?->paidDate(), 'c'),
             ],
             'meta' => $order ? [
                 'order_id' => $order->title()->value(),
@@ -114,7 +114,7 @@ class Licenses
             'error' => is_string($error) ? $error : null,
             'license_key' => [
                 'key' => $license,
-                'created_at' => $order?->paidDate()->toDate('c'), // iso 8601
+                'created_at' => Kart::formatDate($order?->paidDate(), 'c'),
             ],
             'meta' => $order ? [
                 'order_id' => $order->title()->value(),
@@ -143,7 +143,7 @@ class Licenses
             'error' => is_string($error) ? $error : null,
             'license_key' => [
                 'key' => $license,
-                'created_at' => $order?->paidDate()->toDate('c'), // iso 8601
+                'created_at' => Kart::formatDate($order?->paidDate(), 'c'),
             ],
             'meta' => $order ? [
                 'order_id' => $order->title()->value(),

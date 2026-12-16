@@ -27,6 +27,7 @@ use Kirby\Cms\Page;
 use Kirby\Cms\Pages;
 use Kirby\Cms\Site;
 use Kirby\Cms\User;
+use Kirby\Content\Field;
 use Kirby\Toolkit\A;
 use Kirby\Toolkit\Str;
 use Kirby\Toolkit\SymmetricCrypto;
@@ -119,7 +120,18 @@ class Kart implements Kerbs
 
     public function dateformat(): string
     {
-        return strval($this->option('dateformat'));
+        $format = strval($this->option('dateformat'));
+
+        return $format === 'Y-m-d H:i' && option('date.handler') === 'intl'
+            ? 'yyyy-MM-dd HH:mm'
+            : $format;
+    }
+
+    public static function formatDate(?Field $field, string $format = 'Y-m-d H:i'): ?string
+    {
+        $timestamp = $field?->toTimestamp();
+
+        return is_int($timestamp) ? date($format, $timestamp) : null;
     }
 
     public static function flush(string $cache = 'all'): bool

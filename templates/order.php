@@ -1,5 +1,6 @@
 <?php
 
+use Bnomei\Kart\Kart;
 use Bnomei\Kart\OrderLine;
 
 kart()->validateSignatureOrGo();
@@ -19,7 +20,7 @@ $order ??= $page;
 
         <p>
             Invoice Number: #<?= esc($order->invoiceNumber()) ?><br>
-            Order Date: <?= $order->paidDate()->toDate('Y-m-d H:i') ?><br>
+            Order Date: <?= Kart::formatDate($order->paidDate()) ?><br>
             Order Status: <?= $order->paymentComplete()->toBool() ? 'paid' : 'open' ?><br>
             Order Total: <?= $order->formattedTotal() ?>
         </p>
@@ -48,7 +49,7 @@ $user = kirby()->user();
 if ($user && $user === $page->customer()->toUser()) { ?>
             <ol>
                 <?php foreach ($user->orders()->not($order) as $order) { ?>
-                    <li><a href="<?= $order->urlWithSignature() ?>"><?= $order->paidDate()->toDate('Y-m-d H:i') ?> <?= $order->title() ?></a></li>
+                    <li><a href="<?= $order->urlWithSignature() ?>"><?= Kart::formatDate($order->paidDate()) ?> <?= $order->title() ?></a></li>
                 <?php } ?>
             </ol>
         <?php } else { ?>

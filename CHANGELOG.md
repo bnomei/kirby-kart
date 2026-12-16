@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.3.1 - 2026-12-16
+
+### Fixed
+
+- Fix order statistics, dates and product numbering with Kirby's `intl` handler ([#28](https://github.com/bnomei/kirby-kart/issues/28)). Existing YAML still works. See [date formatting](README.md#date-formatting) for copied templates and snippets.
+
 ## 6.3.0 - 2026-12-09
 
 ### Added

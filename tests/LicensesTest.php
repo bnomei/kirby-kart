@@ -25,6 +25,7 @@ it('has a helper to work with licenses', function (): void {
     /** @var OrderPage $o */
     $o = $orders->createOrder([
         'paymentComplete' => true,
+        'paidDate' => '2026-05-16 14:07:00',
         'items' => [
             [
                 'key' => [$p->uuid()->toString()],
@@ -49,8 +50,11 @@ it('has a helper to work with licenses', function (): void {
     $l = new Licenses;
     expect($lickey)->toBe($lk)
         ->and($l->order($lickey)->id())->toBe($o->id())
-        ->and($l->customer($lickey))->not()->toBeNull()
-        ->and($l->activate($lickey))->toBeArray()
-        ->and($l->deactivate($lickey))->toBeArray()
-        ->and($l->validate($lickey))->toBeArray();
+        ->and($l->customer($lickey))->not()->toBeNull();
+
+    $createdAt = date('c', strtotime('2026-05-16 14:07:00'));
+    foreach (['activate', 'deactivate', 'validate'] as $action) {
+        expect($l->$action($lickey)['license_key']['created_at'])->toBe($createdAt)
+            ->and($l->$action('invalid')['license_key']['created_at'])->toBeNull();
+    }
 });

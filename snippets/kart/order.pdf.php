@@ -1,4 +1,5 @@
 <?php
+use Bnomei\Kart\Kart;
 use Bnomei\Kart\OrderLine;
 
 /** @var OrderPage $order */ ?>
@@ -16,7 +17,7 @@ use Bnomei\Kart\OrderLine;
         </tr>
         <tr>
             <td>Order Date</td>
-            <td><?= $order->paidDate()->toDate('Y-m-d H:i') ?></td>
+            <td><?= Kart::formatDate($order->paidDate()) ?></td>
         </tr>
         <tr>
             <td>Order Status</td>
